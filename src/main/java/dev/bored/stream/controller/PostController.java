@@ -21,9 +21,8 @@ import org.springframework.web.bind.annotation.*;
  * {@code /api/v1/feed}. The path {@code /v2} will be retired in a future
  * cleanup PR once the legacy code is dropped.</p>
  *
- * <p>Read endpoints are public. Write endpoints are gated to the
- * configured portfolio owner via {@code @PreAuthorize} comparing the
- * JWT {@code sub} to {@code @streamProperties.authorUserId}.</p>
+ * <p>Read endpoints are public. Write endpoints need the {@code OWNER} role
+ * (the {@code roles} claim of the auth service's token).</p>
  *
  * @author Bored Software Developer
  * @since 2026-04-25
@@ -32,10 +31,6 @@ import org.springframework.web.bind.annotation.*;
 @AllArgsConstructor
 @RequestMapping("/api/v1/feed/v2")
 public class PostController {
-
-    /** SpEL expression that says "the JWT subject is the configured author UUID". */
-    private static final String AUTHOR_ONLY =
-            "isAuthenticated() and authentication.name == @streamProperties.authorUserId.toString()";
 
     private final PostService postService;
 
@@ -47,7 +42,7 @@ public class PostController {
      * @return the created post, with author hydrated
      */
     @PostMapping
-    @PreAuthorize(AUTHOR_ONLY)
+    @PreAuthorize("hasRole('OWNER')")
     public ResponseEntity<PostDTO> createPost(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody CreatePostRequest req) {
@@ -92,7 +87,7 @@ public class PostController {
      * @param postId the post id
      */
     @DeleteMapping("/{postId}")
-    @PreAuthorize(AUTHOR_ONLY)
+    @PreAuthorize("hasRole('OWNER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deletePost(
             @AuthenticationPrincipal Jwt jwt,

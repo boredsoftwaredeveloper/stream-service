@@ -1,6 +1,5 @@
 package dev.bored.stream.config;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -10,15 +9,18 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 /**
  * Spring Security configuration for the Stream REST API.
+ * <p>
+ * Validates the JWTs issued by the auth service: Spring Boot builds the decoder from
+ * {@code spring.security.oauth2.resourceserver.jwt.*} (ES256, issuer, audience {@code bored-api}) and common-lib maps
+ * the {@code roles} claim to authorities and checks revoked sessions. Reads are public; writes need the
+ * {@code OWNER} role.
+ * </p>
  *
  * @author Bored Software Developer
  * @since 2026-02-15
@@ -27,9 +29,6 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
-
-    @Value("${supabase.jwks-uri}")
-    private String jwksUri;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -55,20 +54,13 @@ public class SecurityConfig {
                 .build();
     }
 
-    @Bean
-    public JwtDecoder jwtDecoder() {
-        return NimbusJwtDecoder.withJwkSetUri(jwksUri)
-                .jwsAlgorithm(SignatureAlgorithm.ES256)
-                .build();
-    }
-
     /**
      * Resolves the bearer token for Spring Security.
      * <p>
      * When routed through the API Gateway on Cloud Run the {@code Authorization}
      * header carries the Google OIDC ID token used for service-to-service
      * ingress auth — that's for Cloud Run, not us. The gateway stashes the
-     * caller's original Supabase JWT in {@code X-Forwarded-Authorization}; we
+     * signed-in user's access token in {@code X-Forwarded-Authorization}; we
      * read from that header first. Falls back to {@code Authorization} for
      * local development and any direct caller.
      * </p>

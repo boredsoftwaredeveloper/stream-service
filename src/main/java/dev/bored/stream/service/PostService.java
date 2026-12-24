@@ -29,9 +29,8 @@ import java.util.stream.Collectors;
 /**
  * Business logic for {@code post} CRUD.
  *
- * <p>Author-only writes: the controller enforces "only the configured
- * portfolio owner may POST/DELETE" via {@code @PreAuthorize} comparing
- * the JWT {@code sub} to {@link dev.bored.stream.config.StreamProperties#getAuthorUserId()}.
+ * <p>Owner-only writes: the controller enforces "only a signed-in user with the
+ * {@code OWNER} role may POST/DELETE" via {@code @PreAuthorize}.
  * The service trusts that gate and writes the JWT subject straight into
  * {@code post.authorId}.</p>
  *

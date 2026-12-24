@@ -16,13 +16,10 @@ spring:
   flyway:
     enabled: false
 
-# Dummy JWKS URI — tests use @WithMockUser so the decoder is never invoked,
-# but the bean still needs a non-blank URI to construct.
-supabase:
-  jwks-uri: http://localhost:0/.well-known/jwks.json
-
-# Stub author UUID for tests; controller tests that exercise the
-# @PreAuthorize SpEL match this exact string in @WithMockUser usernames
-# and SecurityMockMvcRequestPostProcessors.jwt() subjects.
-stream:
-  author-user-id: 00000000-0000-0000-0000-000000000099
+# Dummy resource-server settings: nothing is fetched until a token is validated, and the controller tests use
+# @WithMockUser / jwt() so the decoder is not invoked. ResourceServerSecurityTest uses a real local key set.
+spring.security.oauth2.resourceserver.jwt:
+  issuer-uri: http://auth.test
+  jwk-set-uri: http://localhost:0/oauth2/jwks
+  jws-algorithms: ES256
+  audiences: bored-api
