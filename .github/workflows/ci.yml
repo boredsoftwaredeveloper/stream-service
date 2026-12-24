@@ -16,7 +16,7 @@ env:
   GCP_REGION: us-central1
   AR_REPO: backend
   SERVICE_NAME: stream-service
-  RUNTIME_SA: cloud-run-runtime@boredsoftwaredev.iam.gserviceaccount.com
+  RUNTIME_SA: run-stream@boredsoftwaredev.iam.gserviceaccount.com
 
 jobs:
   build:
