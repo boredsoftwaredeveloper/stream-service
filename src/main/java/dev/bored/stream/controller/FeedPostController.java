@@ -12,7 +12,7 @@ import java.util.List;
  * REST controller for the Regret Stream feed.
  *
  * <p>Exposes CRUD endpoints under {@code /api/v1/feed}.
- * GET operations are public; POST/PUT/DELETE require a valid Supabase JWT.</p>
+ * GET operations are public; POST/PUT/DELETE need the {@code OWNER} role.</p>
  *
  * @author Bored Software Developer
  * @since 2026-02-15
@@ -51,7 +51,7 @@ public class FeedPostController {
      * @param dto the post data to persist
      * @return the newly created {@link FeedPostDTO}
      */
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('OWNER')")
     @PostMapping
     public FeedPostDTO addPost(@RequestBody FeedPostDTO dto) {
         return feedPostService.addPost(dto);
@@ -64,7 +64,7 @@ public class FeedPostController {
      * @param dto    the updated post data
      * @return the updated {@link FeedPostDTO}
      */
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('OWNER')")
     @PutMapping("/{postId}")
     public FeedPostDTO updatePost(@PathVariable Long postId, @RequestBody FeedPostDTO dto) {
         return feedPostService.updatePost(postId, dto);
@@ -76,7 +76,7 @@ public class FeedPostController {
      * @param postId the id of the post to delete
      * @return {@code true} if successfully deleted
      */
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('OWNER')")
     @DeleteMapping("/{postId}")
     public boolean deletePost(@PathVariable Long postId) {
         return feedPostService.deletePost(postId);

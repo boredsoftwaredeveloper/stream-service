@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.bored.common.exception.CommonExceptionHandler;
 import dev.bored.common.exception.GenericException;
 import dev.bored.stream.config.SecurityConfig;
-import dev.bored.stream.config.StreamProperties;
 import dev.bored.stream.dto.CreatePostRequest;
 import dev.bored.stream.dto.FeedPageDTO;
 import dev.bored.stream.dto.PostAuthorDTO;
@@ -19,8 +18,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
 import java.util.List;
@@ -53,12 +54,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(PostController.class)
 @Import({SecurityConfig.class,
          CommonExceptionHandler.class,
-         AuthorizationExceptionHandler.class,
-         StreamProperties.class})
+         AuthorizationExceptionHandler.class})
 class PostControllerTest {
 
     private static final String AUTHOR_UUID = "00000000-0000-0000-0000-000000000099";
     private static final String OTHER_UUID  = "00000000-0000-0000-0000-000000000001";
+
+    /** The portfolio owner: the only role allowed to write. */
+    private static RequestPostProcessor owner() {
+        return jwt().jwt(j -> j.subject(AUTHOR_UUID)).authorities(new SimpleGrantedAuthority("ROLE_OWNER"));
+    }
+
+    /** A signed-in user without the owner role. */
+    private static RequestPostProcessor reader() {
+        return jwt().jwt(j -> j.subject(OTHER_UUID)).authorities(new SimpleGrantedAuthority("ROLE_USER"));
+    }
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -69,9 +79,7 @@ class PostControllerTest {
     @BeforeEach
     void allowInterceptor() throws Exception {
         // Mocked HandlerInterceptor.preHandle defaults to false → blocks
-        // every request unless we explicitly let it through. The real
-        // StreamProperties (imported above) loads its author-user-id from
-        // the test application.yml — see resources/application.yml.
+        // every request unless we explicitly let it through.
         when(jwtUserSyncInterceptor.preHandle(any(), any(), any())).thenReturn(true);
     }
 
@@ -105,7 +113,7 @@ class PostControllerTest {
         when(postService.createPost(any(), any())).thenReturn(sampleDTO());
 
         mockMvc.perform(post("/api/v1/feed/v2")
-                        .with(jwt().jwt(j -> j.subject(AUTHOR_UUID)))
+                        .with(owner())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validRequest())))
                 .andExpect(status().isCreated())
@@ -117,7 +125,7 @@ class PostControllerTest {
     @Test
     void createPost_asNonAuthor_returns403() throws Exception {
         mockMvc.perform(post("/api/v1/feed/v2")
-                        .with(jwt().jwt(j -> j.subject(OTHER_UUID)))
+                        .with(reader())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validRequest())))
                 .andExpect(status().isForbidden());
@@ -141,7 +149,7 @@ class PostControllerTest {
         CreatePostRequest req = CreatePostRequest.builder().caption("   ").build();
 
         mockMvc.perform(post("/api/v1/feed/v2")
-                        .with(jwt().jwt(j -> j.subject(AUTHOR_UUID)))
+                        .with(owner())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isBadRequest());
@@ -156,7 +164,7 @@ class PostControllerTest {
                 .build();
 
         mockMvc.perform(post("/api/v1/feed/v2")
-                        .with(jwt().jwt(j -> j.subject(AUTHOR_UUID)))
+                        .with(owner())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isBadRequest());
@@ -188,7 +196,7 @@ class PostControllerTest {
     @Test
     void deletePost_asAuthor_returns204() throws Exception {
         mockMvc.perform(delete("/api/v1/feed/v2/42")
-                        .with(jwt().jwt(j -> j.subject(AUTHOR_UUID))))
+                        .with(owner()))
                 .andExpect(status().isNoContent());
 
         verify(postService).deletePost(any(), eq(42L));
@@ -197,7 +205,7 @@ class PostControllerTest {
     @Test
     void deletePost_asNonAuthor_returns403() throws Exception {
         mockMvc.perform(delete("/api/v1/feed/v2/42")
-                        .with(jwt().jwt(j -> j.subject(OTHER_UUID))))
+                        .with(reader()))
                 .andExpect(status().isForbidden());
 
         verify(postService, never()).deletePost(any(), any());
@@ -217,7 +225,7 @@ class PostControllerTest {
                 .when(postService).deletePost(any(), eq(99L));
 
         mockMvc.perform(delete("/api/v1/feed/v2/99")
-                        .with(jwt().jwt(j -> j.subject(AUTHOR_UUID))))
+                        .with(owner()))
                 .andExpect(status().isNotFound());
     }
 

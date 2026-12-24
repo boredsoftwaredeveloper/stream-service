@@ -62,18 +62,20 @@ spring:
   jackson:
     default-property-inclusion: non_null
 
-# ── Supabase Auth ──────────────────────────────────────────────────
-# Validates Supabase ES256 JWTs via the project's JWKS endpoint.
-supabase:
-  jwks-uri: ${SUPABASE_JWKS_URI:${SUPABASE_URL}/auth/v1/.well-known/jwks.json}
+# ── Auth: tokens issued by the auth service ───────────────────────
+# Boot builds the JwtDecoder from these (no network call at startup: the keys are fetched lazily and cached).
+# ES256 + issuer + audience mean an ID token (aud bored-web), a token from another issuer or a Supabase token is
+# rejected. common-lib adds the roles -> ROLE_* converter and, with the URL below, the revoked-session check.
+spring.security.oauth2.resourceserver.jwt:
+  issuer-uri: ${AUTH_ISSUER:http://localhost:8083}
+  jwk-set-uri: ${AUTH_ISSUER:http://localhost:8083}/oauth2/jwks
+  jws-algorithms: ES256
+  audiences: bored-api
 
-# ── Stream-service business rules ─────────────────────────────────
-# Single-author model: only this Supabase user may POST/DELETE feed
-# posts. Compared at request time against the JWT `sub` claim via a
-# @PreAuthorize SpEL expression. No default — fail fast in prod if
-# unset.
-stream:
-  author-user-id: ${STREAM_AUTHOR_USER_ID}
+bored:
+  security:
+    revocation:
+      url: ${AUTH_ISSUER:http://localhost:8083}/api/revoked-sessions
 
 server:
   port: ${PORT:8082}
