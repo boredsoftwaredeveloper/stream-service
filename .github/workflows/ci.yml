@@ -80,6 +80,7 @@ jobs:
         run: |
           docker push ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
 
+      # DB_USER is a plain env var set once on the service (a username, not a secret); --update-* never touches it.
       - name: Deploy to Cloud Run
         run: |
           gcloud run deploy ${{ env.SERVICE_NAME }} \
@@ -95,5 +96,5 @@ jobs:
             --cpu-boost \
             --concurrency=80 \
             --timeout=60 \
-            --update-secrets=DB_USER=DB_USER:latest,DB_PASSWORD=DB_PASSWORD:latest,REDIS_PASSWORD=REDIS_PASSWORD:latest \
+            --update-secrets=DB_PASSWORD=DB_PASSWORD:latest,REDIS_PASSWORD=REDIS_PASSWORD:latest \
             --update-env-vars=LOG_FORMAT=dev.bored.common.logging.CloudLoggingStructuredLogFormatter,GOOGLE_CLOUD_PROJECT=${{ env.GCP_PROJECT }},SUPABASE_DB_HOST=aws-1-ap-southeast-2.pooler.supabase.com,AUTH_ISSUER=https://auth.boredsoftwaredeveloper.xyz,REDIS_HOST=central-mullet-261978.upstash.io,REDIS_PORT=6379,SPRING_AUTOCONFIGURE_EXCLUDE=,REDIS_SSL_ENABLED=true
